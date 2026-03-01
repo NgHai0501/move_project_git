@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="vi">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Git Migration Tool - Chuyển Repositories</title>
+    <meta name="description" content="Công cụ chuyển repositories từ Git source sang Git destination">
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+
+<body>
+    <!-- Header -->
+    <header class="header" id="header">
+        <h1>🔄 Git Migration Tool</h1>
+        <p class="subtitle">Chuyển repositories từ Source sang Destination</p>
+    </header>
+
+    <!-- Connection Config -->
+    <section class="config-section" id="config-section">
+        <div class="config-row">
+            <!-- Source Config -->
+            <div class="config-card" id="source-config">
+                <h2>📥 Source (Nguồn)</h2>
+                <div class="form-group">
+                    <label for="source-type">Loại Git:</label>
+                    <select id="source-type">
+                        <option value="gitlab">GitLab</option>
+                        <option value="github">GitHub</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="source-url">URL:</label>
+                    <input type="text" id="source-url" placeholder="https://gitlab.com">
+                </div>
+                <div class="form-group">
+                    <label for="source-token">Token:</label>
+                    <input type="password" id="source-token" placeholder="Personal Access Token">
+                </div>
+                <div class="scope-hint" id="source-scope-hint">
+                    <strong>Scope cần thiết:</strong>
+                    <span id="source-scope-text">read_api, read_repository</span>
+                </div>
+                <button class="btn btn-check" id="btn-check-source" onclick="checkSourceConnection()">
+                    🔍 Kiểm tra kết nối
+                </button>
+                <div class="status-badge" id="source-status"></div>
+            </div>
+
+            <!-- Dest Config -->
+            <div class="config-card" id="dest-config">
+                <h2>📤 Destination (Đích)</h2>
+                <div class="form-group">
+                    <label for="dest-type">Loại Git:</label>
+                    <select id="dest-type">
+                        <option value="gitlab">GitLab</option>
+                        <option value="github">GitHub</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="dest-url">URL:</label>
+                    <input type="text" id="dest-url" placeholder="https://github.com">
+                </div>
+                <div class="form-group">
+                    <label for="dest-token">Token:</label>
+                    <input type="password" id="dest-token" placeholder="Personal Access Token">
+                </div>
+                <div class="scope-hint" id="dest-scope-hint">
+                    <strong>Scope cần thiết:</strong>
+                    <span id="dest-scope-text">api</span>
+                </div>
+                <button class="btn btn-check" id="btn-check-dest" onclick="checkDestConnection()">
+                    🔍 Kiểm tra kết nối
+                </button>
+                <div class="status-badge" id="dest-status"></div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Main Content - 2 Columns -->
+    <section class="main-content" id="main-content">
+        <div class="columns">
+            <!-- Source Column -->
+            <div class="column" id="source-column">
+                <div class="column-header">
+                    <h2>📂 Source - Groups & Projects <span class="stats-badge" id="source-stats"
+                            style="display:none"></span></h2>
+                    <div class="column-header-actions">
+                        <button class="btn btn-sm" id="btn-load-source" onclick="loadSourceGroups()">
+                            🔄 Tải danh sách
+                        </button>
+                        <button class="btn btn-sm" id="btn-load-all-source" onclick="loadAllSourceProjects()">
+                            📦 Tải tất cả
+                        </button>
+                    </div>
+                </div>
+                <div class="select-actions" id="source-select-actions" style="display:none">
+                    <button class="btn btn-sm" onclick="selectAllProjects()">☑️ Chọn tất cả</button>
+                    <button class="btn btn-sm" onclick="deselectAllProjects()">⬜ Bỏ chọn tất cả</button>
+                    <button class="btn btn-sm btn-danger" id="btn-delete-selected" onclick="deleteSelectedProjects()"
+                        style="display:none">🗑️ Xóa đã chọn</button>
+                    <span class="selected-count" id="selected-count">0 project được chọn</span>
+                </div>
+                <div class="tree-container" id="source-tree">
+                    <p class="placeholder-text">Cấu hình kết nối và bấm "Tải danh sách" để xem groups & projects</p>
+                </div>
+            </div>
+
+            <!-- Migration Button -->
+            <div class="migration-action" id="migration-action">
+                <button class="btn btn-migrate" id="btn-migrate" onclick="startMigration()" disabled>
+                    ➡️ Bắt đầu chuyển
+                </button>
+            </div>
+
+            <!-- Destination Column -->
+            <div class="column" id="dest-column">
+                <div class="column-header">
+                    <h2>📁 Destination - Chọn đích <span class="stats-badge" id="dest-stats"
+                            style="display:none"></span></h2>
+                    <button class="btn btn-sm" id="btn-load-dest" onclick="loadDestGroups()">
+                        🔄 Tải danh sách
+                    </button>
+                </div>
+                <div class="dest-actions" id="dest-actions" style="display:none">
+                    <button class="btn btn-sm btn-create" onclick="showCreateGroupDialog()">
+                        ➕ Tạo Group mới
+                    </button>
+                    <div class="selected-dest" id="selected-dest">
+                        <strong>Đích:</strong> <span id="dest-target-text">Root (gốc)</span>
+                    </div>
+                </div>
+                <div class="tree-container" id="dest-tree">
+                    <p class="placeholder-text">Cấu hình kết nối và bấm "Tải danh sách" để xem groups</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Progress & Logs Panel -->
+    <section class="progress-section" id="progress-section" style="display:none">
+        <h2>📊 Tiến trình Migration</h2>
+
+        <!-- Progress Bar -->
+        <div class="progress-container" id="progress-container">
+            <div class="progress-info">
+                <span id="progress-text">0 / 0</span>
+                <span id="progress-percent">0%</span>
+            </div>
+            <div class="progress-bar">
+                <div class="progress-fill" id="progress-fill" style="width: 0%"></div>
+            </div>
+            <div class="current-project" id="current-project"></div>
+        </div>
+
+        <!-- Project Status List -->
+        <div class="project-status-list" id="project-status-list"></div>
+
+        <!-- Summary -->
+        <div class="migration-summary" id="migration-summary" style="display:none"></div>
+
+        <!-- Undo Actions -->
+        <div class="undo-actions" id="undo-actions" style="display:none">
+            <button class="btn btn-danger" onclick="undoAll()">
+                ↩️ Undo tất cả (xóa projects đã chuyển ở dest)
+            </button>
+        </div>
+
+        <!-- Log Console -->
+        <div class="log-console" id="log-console">
+            <div class="log-header">
+                <h3>📋 Logs</h3>
+                <button class="btn btn-sm" onclick="clearLogs()">🗑️ Xóa</button>
+            </div>
+            <div class="log-entries" id="log-entries"></div>
+        </div>
+    </section>
+
+    <!-- Conflict Dialog (Modal) -->
+    <div class="modal-overlay" id="conflict-modal" style="display:none">
+        <div class="modal" id="conflict-dialog">
+            <h3>⚠️ Project đã tồn tại!</h3>
+            <p id="conflict-message"></p>
+            <div class="modal-actions">
+                <button class="btn btn-danger" id="btn-overwrite" onclick="resolveConflict('overwrite')">
+                    🔄 Ghi đè
+                </button>
+                <button class="btn btn-secondary" id="btn-skip" onclick="resolveConflict('skip')">
+                    ⏭️ Bỏ qua
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Create Group Dialog -->
+    <div class="modal-overlay" id="create-group-modal" style="display:none">
+        <div class="modal" id="create-group-dialog">
+            <h3>➕ Tạo Group mới</h3>
+            <div class="form-group">
+                <label for="new-group-name">Tên Group:</label>
+                <input type="text" id="new-group-name" placeholder="Nhập tên group">
+            </div>
+            <div class="form-group">
+                <label for="new-group-parent">Group cha (để trống nếu là root):</label>
+                <select id="new-group-parent">
+                    <option value="">-- Root (gốc) --</option>
+                </select>
+            </div>
+            <div class="modal-actions">
+                <button class="btn btn-primary" onclick="createNewGroup()">✅ Tạo</button>
+                <button class="btn btn-secondary" onclick="hideCreateGroupDialog()">❌ Hủy</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="/static/js/api.js"></script>
+    <script src="/static/js/ui.js"></script>
+    <script src="/static/js/app.js"></script>
+</body>
+
+</html>
